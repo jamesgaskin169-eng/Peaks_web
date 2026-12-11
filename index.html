@@ -1,0 +1,210 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Discord Bot Control Panel</title>
+
+<style>
+* {box-sizing:border-box;font-family:Arial}
+body {
+    background:#0b0d14;color:white;
+    display:flex;justify-content:center;
+    padding:30px 15px;min-height:100vh;
+}
+.container {
+    width:100%;max-width:600px;
+    background:#171a26;padding:28px;
+    border-radius:15px;border:1px solid #30364a;
+}
+h1 {color:#7289da;text-align:center}
+.subtitle {text-align:center;color:#9299ad;margin-bottom:25px}
+label {display:block;margin:16px 0 8px;color:#cbd0df}
+input,textarea {
+    width:100%;padding:13px;
+    background:#0c0f18;border:1px solid #343a50;
+    border-radius:8px;color:white;outline:none;
+}
+textarea {height:120px;resize:vertical}
+input:focus,textarea:focus {border-color:#7289da}
+button {
+    width:100%;padding:14px;margin-top:14px;
+    border:0;border-radius:8px;
+    color:white;font-weight:bold;cursor:pointer;
+}
+button:hover {filter:brightness(1.15)}
+.connect {background:#7289da}
+.send {background:#43b581}
+.disconnect {background:#ed4245}
+.preview {
+    background:#202433;border-radius:9px;
+    padding:16px;margin-top:20px;
+    border-left:4px solid #7289da;
+}
+.preview small {color:#7289da}
+.preview p {white-space:pre-wrap;overflow-wrap:anywhere}
+.status {text-align:center;margin-top:15px;color:#9299ad}
+</style>
+</head>
+
+<body>
+<div class="container">
+
+<h1>Discord Control Panel</h1>
+<p class="subtitle">Control what your Discord webhook says</p>
+
+<label>Discord Webhook URL</label>
+<input id="webhook" type="password"
+placeholder="Paste webhook URL">
+
+<button class="connect" onclick="connect()">Connect Webhook</button>
+
+<label>Bot Username</label>
+<input id="username" placeholder="My Custom Bot">
+
+<label>Bot Avatar URL</label>
+<input id="avatar" placeholder="https://example.com/avatar.png">
+
+<label>Your Message</label>
+<textarea id="message" placeholder="Type anything you want your bot to say..."></textarea>
+
+<label>Embed Title (Optional)</label>
+<input id="embedTitle" placeholder="Announcement">
+
+<label>Embed Description (Optional)</label>
+<textarea id="embedDescription" placeholder="Embed content..."></textarea>
+
+<label>Embed Colour</label>
+<input id="color" type="color" value="#7289da">
+
+<div class="preview">
+    <small id="previewName">My Custom Bot</small>
+    <p id="previewMessage">Your message preview appears here...</p>
+    <div id="previewEmbed"></div>
+</div>
+
+<button class="send" onclick="sendMessage()">Send to Discord</button>
+<button class="disconnect" onclick="disconnect()">Disconnect Webhook</button>
+
+<div class="status" id="status">Not connected</div>
+
+</div>
+
+<script>
+let webhook = "";
+
+function connect() {
+    const url = document.getElementById("webhook").value.trim();
+
+    if (!/^https:\/\/(discord\.com|discordapp\.com)\/api\/webhooks\/\d+\/[^/]+$/.test(url)) {
+        setStatus("Invalid webhook URL", "#ed4245");
+        return;
+    }
+
+    webhook = url;
+    setStatus("✓ Webhook connected!", "#43b581");
+}
+
+function setStatus(text, color) {
+    const status = document.getElementById("status");
+    status.textContent = text;
+    status.style.color = color;
+}
+
+function updatePreview() {
+    document.getElementById("previewName").textContent =
+        document.getElementById("username").value || "My Custom Bot";
+
+    document.getElementById("previewMessage").textContent =
+        document.getElementById("message").value || "Your message preview appears here...";
+
+    const title = document.getElementById("embedTitle").value;
+    const description = document.getElementById("embedDescription").value;
+    const color = document.getElementById("color").value;
+
+    const embed = document.getElementById("previewEmbed");
+    embed.replaceChildren();
+
+    if (title || description) {
+        const box = document.createElement("div");
+        box.style.borderLeft = "4px solid " + color;
+        box.style.padding = "10px";
+        box.style.marginTop = "12px";
+
+        const heading = document.createElement("strong");
+        heading.textContent = title;
+
+        const content = document.createElement("p");
+        content.textContent = description;
+
+        box.append(heading, content);
+        embed.append(box);
+    }
+}
+
+document.querySelectorAll("input,textarea").forEach(el => {
+    el.addEventListener("input", updatePreview);
+});
+
+async function sendMessage() {
+    if (!webhook) {
+        setStatus("Connect your webhook first!", "#ed4245");
+        return;
+    }
+
+    const message = document.getElementById("message").value;
+    const title = document.getElementById("embedTitle").value;
+    const description = document.getElementById("embedDescription").value;
+
+    if (!message.trim() && !title.trim() && !description.trim()) {
+        setStatus("Enter a message or embed first!", "#ed4245");
+        return;
+    }
+
+    const payload = {
+        username: document.getElementById("username").value || "My Custom Bot",
+        content: message
+    };
+
+    const avatar = document.getElementById("avatar").value.trim();
+
+    if (avatar) payload.avatar_url = avatar;
+
+    if (title || description) {
+        payload.embeds = [{
+            title: title || undefined,
+            description: description || undefined,
+            color: parseInt(document.getElementById("color").value.slice(1), 16)
+        }];
+    }
+
+    setStatus("Sending message...", "#7289da");
+
+    try {
+        const response = await fetch(webhook + "?wait=true", {
+            method: "POST",
+            headers: {"Content-Type":"application/json"},
+            body: JSON.stringify(payload)
+        });
+
+        if (response.ok) {
+            setStatus("✓ Successfully sent to Discord!", "#43b581");
+        } else {
+            setStatus("Error sending message: " + response.status, "#ed4245");
+        }
+    } catch (error) {
+        setStatus("Network error. Check your connection.", "#ed4245");
+    }
+}
+
+function disconnect() {
+    webhook = "";
+    document.getElementById("webhook").value = "";
+    setStatus("Disconnected", "#9299ad");
+}
+
+updatePreview();
+</script>
+</body>
+</html>
